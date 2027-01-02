@@ -9,7 +9,7 @@ public class DocumentState {
     private String title;
     private final StringBuilder content = new StringBuilder();
     private final List<DocOperationEvent> history = new ArrayList<>();
-    private final long baseVersion;
+    private long baseVersion;
     private Instant updatedAt;
 
     public DocumentState(String id, String title) {
@@ -80,5 +80,17 @@ public class DocumentState {
 
     public synchronized DocumentDetail toDetail() {
         return new DocumentDetail(id, title, content.toString(), getVersion(), updatedAt);
+    }
+
+    public synchronized void restoreFrom(DocumentDetail restored) {
+        long nextVersion = getVersion() + 1;
+        this.title = restored.title();
+        this.content.setLength(0);
+        if (restored.content() != null) {
+            this.content.append(restored.content());
+        }
+        this.history.clear();
+        this.baseVersion = nextVersion;
+        this.updatedAt = Instant.now();
     }
 }

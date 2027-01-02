@@ -1,6 +1,7 @@
 package com.docs.CoEditing.service;
 
 import com.docs.CoEditing.model.DocumentDetail;
+import com.docs.CoEditing.model.DocumentVersion;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.core.sync.RequestBody;
@@ -9,6 +10,7 @@ import software.amazon.awssdk.services.s3.model.*;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
@@ -89,5 +91,42 @@ public class S3StorageService {
 
     private String keyFor(String docId) {
         return PREFIX + docId + ".json";
+    }
+
+    public List<DocumentVersion> listVersions(String docId) {
+        String key = keyFor(docId);
+
+        ListObjectVersionsRequest request = ListObjectVersionsRequest.builder()
+                .bucket(bucketName)
+                .prefix(key)
+                .build();
+
+        ListObjectVersionsResponse response = s3Client.listObjectVersions(request);
+
+        return response.versions().stream()
+                .filter(v -> v.key().equals(key))
+                .map(v -> new DocumentVersion(
+                        v.versionId(),
+                        v.lastModified(),
+                        v.size() != null ? v.size() : 0L,
+                        Boolean.TRUE.equals(v.isLatest())
+                ))
+                .sorted(Comparator.comparing(DocumentVersion::lastModified).reversed())
+                .toList();
+    }
+
+    public Optional<DocumentDetail> loadDocumentVersion(String docId, String versionId) {
+        try {
+            GetObjectRequest request = GetObjectRequest.builder()
+                    .bucket(bucketName)
+                    .key(keyFor(docId))
+                    .versionId(versionId)
+                    .build();
+
+            byte[] bytes = s3Client.getObjectAsBytes(request).asByteArray();
+            return Optional.of(jsonMapper.readValue(bytes, DocumentDetail.class));
+        } catch ( S3Exception e) {
+            return Optional.empty();
+        }
     }
 }

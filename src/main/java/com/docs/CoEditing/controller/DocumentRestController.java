@@ -1,12 +1,10 @@
 package com.docs.CoEditing.controller;
 
-import com.docs.CoEditing.model.CreateDocumentRequest;
-import com.docs.CoEditing.model.DocumentDetail;
-import com.docs.CoEditing.model.DocumentSummary;
-import com.docs.CoEditing.model.UpdateTitleRequest;
+import com.docs.CoEditing.model.*;
 import com.docs.CoEditing.service.DocumentService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -16,8 +14,13 @@ import java.util.List;
 public class DocumentRestController {
     private final DocumentService documentService;
 
-    public DocumentRestController(DocumentService documentService) {
+//    might be changed
+   private final SimpMessagingTemplate messagingTemplate;
+
+
+    public DocumentRestController(DocumentService documentService, SimpMessagingTemplate messagingTemplate) {
         this.documentService = documentService;
+        this.messagingTemplate = messagingTemplate;
     }
 
     @GetMapping
@@ -45,5 +48,21 @@ public class DocumentRestController {
     public ResponseEntity<Void> deleteDocument(@PathVariable String docId) {
         documentService.deleteDocument(docId);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/{docId}/versions")
+    public List<DocumentVersion> listVersions(@PathVariable String docId) {
+        return documentService.listVersions(docId);
+    }
+
+    @PostMapping("/{docId}/versions/{versionId}/restore")
+    public DocumentDetail restoreVersion(
+            @PathVariable String docId,
+            @PathVariable String versionId
+    ) {
+        DocumentDetail restored = documentService.restoreVersion(docId, versionId);
+        // Notify every open browser tab to snap to the restored content
+        messagingTemplate.convertAndSend("/topic/doc/" + docId + "/sync", restored);
+        return restored;
     }
 }

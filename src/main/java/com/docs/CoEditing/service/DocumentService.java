@@ -3,6 +3,7 @@ package com.docs.CoEditing.service;
 import com.docs.CoEditing.model.DocumentDetail;
 import com.docs.CoEditing.model.DocumentState;
 import com.docs.CoEditing.model.DocumentSummary;
+import com.docs.CoEditing.model.DocumentVersion;
 import jakarta.annotation.PostConstruct;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -88,5 +89,27 @@ public class DocumentService {
                     return loaded;
                 })
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found: " + docId));
+    }
+
+
+    public List<DocumentVersion> listVersions(String docId) {
+        getStateOrThrow(docId); // Ensures 404 if document doesn't exist
+        return s3Storage.listVersions(docId);
+    }
+
+    public DocumentDetail restoreVersion(String docId, String versionId) {
+        DocumentState state = getStateOrThrow(docId);
+
+        DocumentDetail historical = s3Storage.loadDocumentVersion(docId, versionId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Version not found: " + versionId
+                ));
+
+        state.restoreFrom(historical);
+
+        // Save restored state as the new current S3 version (non-destructive, like Google Docs)
+        DocumentDetail updated = state.toDetail();
+        s3Storage.saveDocument(updated);
+        return updated;
     }
 }
