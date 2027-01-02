@@ -5,6 +5,7 @@ import com.docs.CoEditing.model.DocumentState;
 import com.docs.CoEditing.model.DocumentSummary;
 import com.docs.CoEditing.model.DocumentVersion;
 import jakarta.annotation.PostConstruct;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -19,6 +20,9 @@ import java.util.concurrent.ConcurrentHashMap;
 public class DocumentService {
     private final S3StorageService s3Storage;
     private final Map<String, DocumentState> cache = new ConcurrentHashMap<>();
+
+    @Value("${app.max-documents:50}")
+    private static final int MAX_DOCUMENTS = 50;
 
     public DocumentService(S3StorageService s3Storage) {
         this.s3Storage = s3Storage;
@@ -43,6 +47,14 @@ public class DocumentService {
     }
 
     public DocumentDetail createDocument(String rawTitle) {
+
+        if (cache.size() >= MAX_DOCUMENTS) {
+            throw new ResponseStatusException(
+                    HttpStatus.TOO_MANY_REQUESTS,
+                    "Demo limit reached (max " + MAX_DOCUMENTS + " documents). Please delete an existing document first."
+            );
+        }
+
         String title = (rawTitle == null || rawTitle.isBlank()) ? "Untitled Document" : rawTitle.trim();
         String id = UUID.randomUUID().toString();
         DocumentState state = new DocumentState(id, title);

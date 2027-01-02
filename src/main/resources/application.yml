@@ -34,6 +34,8 @@ app:
   kafka:
     enabled: ${KAFKA_ENABLED:false}
     topic: doc-operations
+  max-documents: ${APP_MAX_DOCUMENTS:50}
+  max-content-chars: ${APP_MAX_CONTENT_CHARS:50000}
 
 
 

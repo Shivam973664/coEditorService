@@ -6,6 +6,7 @@ import com.docs.CoEditing.model.OperationType;
 import com.docs.CoEditing.model.TextOperation;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -17,6 +18,9 @@ import java.util.concurrent.*;
 @Slf4j
 public class OtEngineService {
     private final DocumentService documentService;
+
+    @Value("${app.max-content-chars:50000}")
+    private static final int MAX_CONTENT_CHARS = 50_000; // ~50 KB
 
     public OtEngineService(DocumentService documentService) {
         this.documentService = documentService;
@@ -49,6 +53,9 @@ public class OtEngineService {
 
             if (incomingOp.type() == OperationType.INSERT) {
                 String textToInsert = incomingOp.text() != null ? incomingOp.text() : "";
+                if (content.length() + textToInsert.length() > MAX_CONTENT_CHARS) {
+                    throw new IllegalArgumentException("Document size limit reached (" + MAX_CONTENT_CHARS + " chars).");
+                }
                 content.insert(pos, textToInsert);
             } else {
                 int safeEnd = Math.min(pos + delCount, content.length());
