@@ -1,5 +1,6 @@
 package com.docs.CoEditing.controller;
 
+import com.docs.CoEditing.messaging.OperationDispatcher;
 import com.docs.CoEditing.model.DocOperationEvent;
 import com.docs.CoEditing.model.TextOperation;
 import com.docs.CoEditing.service.OtEngineService;
@@ -12,14 +13,14 @@ import org.springframework.stereotype.Controller;
 @Controller
 public class CollaborationController {
     private final OtEngineService otEngineService;
-    private final SimpMessagingTemplate messagingTemplate;
+    private final OperationDispatcher operationDispatcher;
 
     public CollaborationController(
             OtEngineService otEngineService,
-            SimpMessagingTemplate messagingTemplate
+            OperationDispatcher operationDispatcher
     ) {
         this.otEngineService = otEngineService;
-        this.messagingTemplate = messagingTemplate;
+        this.operationDispatcher = operationDispatcher;
     }
 
     // Receives deltas from Angular: /app/doc/{docId}/edit
@@ -31,6 +32,6 @@ public class CollaborationController {
         DocOperationEvent transformedEvent = otEngineService.processEdit(docId, incomingOp);
 
         // Broadcast directly to all clients subscribed to /topic/doc/{docId}
-        messagingTemplate.convertAndSend("/topic/doc/" + docId, transformedEvent);
+        operationDispatcher.dispatch(transformedEvent);
     }
 }

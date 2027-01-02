@@ -16,11 +16,7 @@ import java.util.concurrent.*;
 @Service
 @Slf4j
 public class OtEngineService {
-    private static final long SNAPSHOT_DEBOUNCE_SECONDS = 30;
-
     private final DocumentService documentService;
-    private final ScheduledExecutorService snapshotScheduler = Executors.newSingleThreadScheduledExecutor();
-    private final Map<String, ScheduledFuture<?>> pendingSnapshots = new ConcurrentHashMap<>();
 
     public OtEngineService(DocumentService documentService) {
         this.documentService = documentService;
@@ -79,9 +75,6 @@ public class OtEngineService {
             state.touch();
         }
 
-        // 4. Schedule a debounced S3 snapshot so we don't call S3 on every keystroke
-        scheduleSnapshot(docId, state);
-
         return event;
     }
 
@@ -138,28 +131,5 @@ public class OtEngineService {
         }
 
         return new int[]{pos, delCount};
-    }
-
-    private void scheduleSnapshot(String docId, DocumentState state) {
-        ScheduledFuture<?> existing = pendingSnapshots.get(docId);
-        if (existing != null && !existing.isDone()) {
-            existing.cancel(false);
-        }
-
-        ScheduledFuture<?> next = snapshotScheduler.schedule(() -> {
-            try {
-                documentService.persistSnapshot(state);
-                log.info("Saved S3 snapshot for doc={} at version={}", docId, state.getVersion());
-            } catch (Exception e) {
-                log.error("Failed to save S3 snapshot for doc={}", docId, e);
-            }
-        }, SNAPSHOT_DEBOUNCE_SECONDS, TimeUnit.SECONDS);
-
-        pendingSnapshots.put(docId, next);
-    }
-
-    @PreDestroy
-    public void shutdown() {
-        snapshotScheduler.shutdown();
     }
 }
